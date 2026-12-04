@@ -32,11 +32,12 @@
     "deep-equal-in-any-order": "2.0.6",
     "graphql-upload": "13.0.0",
     "jsonwebtoken": "9.0.1",
-    "jwks-rsa": "1.12.3",
+    "jwks-rsa": "4.1.0",
     "node-fetch": "2.6.12",
     "qs": "6.11.2"
   },
   "devDependencies": {
+    "@babel/plugin-transform-modules-commonjs": "7.29.17",
     "@pocket-tools/eslint-config": "2.1.7",
     "@pocket-tools/tsconfig": "2.0.1",
     "@types/chai": "4.3.5",
