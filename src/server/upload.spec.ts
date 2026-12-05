@@ -1,5 +1,6 @@
 import http from 'http';
 import { AddressInfo } from 'net';
+import { Readable } from 'stream';
 import { buildSchema, graphql, parse } from 'graphql';
 import { composeServices } from '@apollo/composition';
 import { processRequest } from 'graphql-upload';
@@ -23,7 +24,21 @@ const typeDefs = `
   }
 `;
 
-const readFile = async (upload): Promise<Record<string, string>> => {
+type RawUpload = {
+  promise: Promise<{
+    filename: string;
+    mimetype: string;
+    createReadStream: () => Readable;
+  }>;
+};
+
+/**
+ * Read an upload the way curated-corpus-api's uploadApprovedCorpusItemImage
+ * does, then buffer the stream and return it base64 encoded so the test can
+ * compare exact bytes. The Upload scalar has no parser here, so the resolver
+ * receives graphql-upload's raw Upload object.
+ */
+const readFile = async (upload: RawUpload): Promise<Record<string, string>> => {
   const { filename, mimetype, createReadStream } = await upload.promise;
   const chunks: Buffer[] = [];
   for await (const chunk of createReadStream()) chunks.push(chunk);
@@ -96,7 +111,9 @@ describe('file uploads', () => {
       const actual = jest.requireActual('./gateway');
       return { getAppGateway: () => actual.getAppGateway({ supergraphSdl }) };
     });
-    app = (await import('./main')).default;
+    const main = await import('./main');
+    app = main.default;
+    await main.ready;
   });
 
   afterAll(async () => {
@@ -113,25 +130,13 @@ describe('file uploads', () => {
       uploadApprovedCorpusItemImage(data: $data) { filename mimetype base64 }
     }`;
 
-    // Retry until the gateway has finished loading the supergraph.
-    let res;
-    for (let i = 0; i < 50; i++) {
-      res = await request(app)
-        .post('/')
-        .set('authorization', 'Bearer test-jwt')
-        .set('apollo-require-preflight', 'true')
-        .field(
-          'operations',
-          JSON.stringify({ query, variables: { data: null } }),
-        )
-        .field('map', JSON.stringify({ 0: ['variables.data'] }))
-        .attach('0', bytes, {
-          filename: 'image.png',
-          contentType: 'image/png',
-        });
-      if (res.status !== 404) break;
-      await new Promise((r) => setTimeout(r, 100));
-    }
+    const res = await request(app)
+      .post('/')
+      .set('authorization', 'Bearer test-jwt')
+      .set('apollo-require-preflight', 'true')
+      .field('operations', JSON.stringify({ query, variables: { data: null } }))
+      .field('map', JSON.stringify({ 0: ['variables.data'] }))
+      .attach('0', bytes, { filename: 'image.png', contentType: 'image/png' });
 
     expect(res.status).toBe(200);
     expect(res.body.errors).toBeUndefined();
@@ -142,6 +147,10 @@ describe('file uploads', () => {
     });
   });
 
+  // An upload's map field holds client-chosen variable paths, which
+  // graphql-upload parses before authentication and the upload data source
+  // then writes with lodash set(). A path through __proto__ that got that far
+  // would add a property to every object in the process.
   it.each(['__proto__.polluted', 'constructor.prototype.polluted'])(
     'does not pollute Object.prototype via the upload path %s',
     async (path) => {
