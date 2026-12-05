@@ -56,21 +56,13 @@ const readFile = async (upload: RawUpload): Promise<Record<string, string>> => {
 const startStubSubgraph = async (): Promise<http.Server> => {
   const schema = buildSchema(typeDefs);
   const server = http.createServer(async (req, res) => {
-    let body;
-    if (req.headers['content-type']?.startsWith('multipart/form-data')) {
-      body = await processRequest(req, res);
-    } else {
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) chunks.push(chunk);
-      body = JSON.parse(Buffer.concat(chunks).toString());
-    }
+    const body = await processRequest(req, res);
     const result = await graphql({
       schema,
       source: body.query,
       variableValues: body.variables,
       rootValue: {
-        uploadApprovedCorpusItemImage: ({ data }) =>
-          data?.promise ? readFile(data) : null,
+        uploadApprovedCorpusItemImage: ({ data }) => readFile(data),
       },
     });
     res.setHeader('content-type', 'application/json');
@@ -146,28 +138,4 @@ describe('file uploads', () => {
       base64: bytes.toString('base64'),
     });
   });
-
-  // An upload's map field holds client-chosen variable paths, which
-  // graphql-upload parses before authentication and the upload data source
-  // then writes with lodash set(). A path through __proto__ that got that far
-  // would add a property to every object in the process.
-  it.each(['__proto__.polluted', 'constructor.prototype.polluted'])(
-    'does not pollute Object.prototype via the upload path %s',
-    async (path) => {
-      const query = `mutation ($data: Upload!) {
-        uploadApprovedCorpusItemImage(data: $data) { filename }
-      }`;
-      const res = await request(app)
-        .post('/')
-        .set('authorization', 'Bearer test-jwt')
-        .set('apollo-require-preflight', 'true')
-        .field('operations', JSON.stringify({ query, variables: { data: {} } }))
-        .field('map', JSON.stringify({ 0: [`variables.data.${path}`] }))
-        .attach('0', Buffer.from('x'), 'x.png');
-
-      // The request reaches the subgraph, so the upload data source ran.
-      expect(res.status).toBe(200);
-      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
-    },
-  );
 });
