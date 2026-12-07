@@ -83,8 +83,11 @@ app.use(xrayExpress.openSegment('admin-api'));
 //Set XRay to use the host header to open its segment name.
 AWSXRay.middleware.enableDynamicNaming('*');
 
-//Apply the GraphQL middleware into the express app
-server.then((server) => server.applyMiddleware({ app, path: '/' }));
+//Apply the GraphQL middleware into the express app. Tests await ready, since
+//requests 404 until then.
+export const ready = server.then((server) =>
+  server.applyMiddleware({ app, path: '/' }),
+);
 
 //Make sure the express app has the xray close segment handler
 app.use(xrayExpress.closeSegment());
