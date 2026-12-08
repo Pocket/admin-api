@@ -231,7 +231,6 @@ workflows:
           sentry_project_name: hnt-admin-api
           sentry_env: production
           sentry_org: mozilla
-          sentry_key: SENTRY_AUTH_TOKEN
           workspace-path: /tmp/workspace
           requires:
             - deploy_prod
@@ -245,7 +244,6 @@ workflows:
           sentry_project_name: hnt-admin-api
           sentry_env: development
           sentry_org: mozilla
-          sentry_key: SENTRY_AUTH_TOKEN
           workspace-path: /tmp/workspace
           requires:
             - deploy_dev
