@@ -38,6 +38,22 @@ only_dev: &only_dev
         - dev
 
 jobs:
+  # Replaces the pocket orb's sentry_release_notification job, whose unpinned
+  # getsentry/sentry-cli image no longer has a shell. Reads SENTRY_AUTH_TOKEN.
+  sentry_release:
+    parameters:
+      sentry_env:
+        type: string
+    docker:
+      - image: cimg/node:24.23.0@sha256:b1f0dd3dd37dc137be1503e26b1aacf5100921ffedfd4263a82e04fc0a951d5f
+    resource_class: small
+    steps:
+      - run:
+          name: Create Sentry release and deploy
+          command: |
+            npx -y @sentry/cli@4.6.0 release create "mozilla/$CIRCLE_SHA1" --project hnt-admin-api --finalize
+            npx -y @sentry/cli@4.6.0 release deploy "mozilla/$CIRCLE_SHA1" << parameters.sentry_env >>
+
   build:
     docker:
       - image: circleci/node:16.13.1@sha256:1803e9ed7deec9456ad2609124b7333d40b2eec0cf34998ae766cbf90c9a3625
@@ -223,27 +239,19 @@ workflows:
           service_name: AdminAPI
 
       # Notify sentry of main deployment
-      - pocket/sentry_release_notification:
+      - sentry_release:
           <<: *only_main
           name: sentry-release-notification-prod
           context: pocket
-          repository_name: Pocket/admin-api
-          sentry_project_name: admin-api
           sentry_env: production
-          sentry_org: pocket
-          workspace-path: /tmp/workspace
           requires:
             - deploy_prod
 
       # Notify sentry of dev deployment
-      - pocket/sentry_release_notification:
+      - sentry_release:
           <<: *only_dev
           name: sentry-release-notification-dev
           context: pocket
-          repository_name: Pocket/admin-api
-          sentry_project_name: admin-api
           sentry_env: development
-          sentry_org: pocket
-          workspace-path: /tmp/workspace
           requires:
             - deploy_dev
