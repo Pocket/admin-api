@@ -47,7 +47,7 @@ async function startServer() {
       sentryPlugin,
       process.env.NODE_ENV === 'production'
         ? ApolloServerPluginLandingPageDisabled()
-        : ApolloServerPluginLandingPageLocalDefault({ footer: false }),
+        : ApolloServerPluginLandingPageLocalDefault(),
       // Set a default cache control of 5 seconds so it will send cache headers.
       // Individual schemas can define headers on directives that the Gateway will then merge
       ApolloServerPluginCacheControl({
