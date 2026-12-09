@@ -2,13 +2,13 @@ import {
   addRecordToRequestHeader,
   buildRequestHeadersFromAdminAPIUser,
   extractHeader,
+  GraphQLRequest,
 } from './requestHelpers';
-import { GraphQLDataSourceProcessOptions } from '@apollo/gateway';
 import { Headers } from 'node-fetch';
 import { AdminAPIUser } from '../jwtUtils';
 
 describe('request helpers', () => {
-  let request: GraphQLDataSourceProcessOptions['request'];
+  let request: GraphQLRequest;
 
   beforeEach(() => {
     request = {

@@ -1,7 +1,7 @@
 import { GraphQLDataSourceProcessOptions } from '@apollo/gateway';
 import { AdminAPIUser } from '../jwtUtils';
 
-type GraphQLRequest = GraphQLDataSourceProcessOptions['request'];
+export type GraphQLRequest = GraphQLDataSourceProcessOptions['request'];
 
 /**
  * Extract first value from an http header. If array, first

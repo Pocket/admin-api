@@ -1,14 +1,11 @@
-import {
-  ApolloGateway,
-  GatewayConfig,
-  GraphQLDataSourceProcessOptions,
-} from '@apollo/gateway';
+import { ApolloGateway, GatewayConfig } from '@apollo/gateway';
 import FileUploadDataSource from '@profusion/apollo-federation-upload';
 import { Headers } from 'node-fetch';
 import { IContext } from './context';
 import {
   buildRequestHeadersFromAdminAPIUser,
   addRecordToRequestHeader,
+  GraphQLRequest,
 } from './requestHelpers';
 import { readFileSync } from 'fs';
 
@@ -22,7 +19,7 @@ let options: GatewayConfig = {
         request,
         context,
       }: {
-        request: GraphQLDataSourceProcessOptions['request'];
+        request: GraphQLRequest;
         context: IContext;
       }) {
         // Multipart uploads reach this hook without `request.http`. Without
