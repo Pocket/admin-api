@@ -2,7 +2,7 @@ version: 2.1
 
 orbs:
   aws-ecs: circleci/aws-ecs@3.2.0
-  pocket: pocket/circleci-orbs@2.3.0
+  pocket: pocket/circleci-orbs@2.4.0
   backstage-entity-validator: roadiehq/backstage-entity-validator@0.4.2
 
 # Workflow shortcuts
@@ -228,9 +228,9 @@ workflows:
           name: sentry-release-notification-prod
           context: pocket
           repository_name: Pocket/admin-api
-          sentry_project_name: admin-api
+          sentry_project_name: hnt-admin-api
           sentry_env: production
-          sentry_org: pocket
+          sentry_org: mozilla
           workspace-path: /tmp/workspace
           requires:
             - deploy_prod
@@ -241,9 +241,9 @@ workflows:
           name: sentry-release-notification-dev
           context: pocket
           repository_name: Pocket/admin-api
-          sentry_project_name: admin-api
+          sentry_project_name: hnt-admin-api
           sentry_env: development
-          sentry_org: pocket
+          sentry_org: mozilla
           workspace-path: /tmp/workspace
           requires:
             - deploy_dev
