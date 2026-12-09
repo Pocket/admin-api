@@ -73,14 +73,14 @@ describe('server', () => {
     expect(res.body.data).toBeUndefined();
   });
 
-  it('returns 400 UNAUTHENTICATED when the JWT is invalid', async () => {
+  it('returns 401 UNAUTHENTICATED when the JWT is invalid', async () => {
     validate.resetBehavior();
     validate.callThrough();
     const res = await request(app)
       .post('/')
       .set('authorization', 'Bearer not-a-jwt')
       .send({ query: '{ __typename }' });
-    expect(res.status).toBe(400);
+    expect(res.status).toBe(401);
     expect(res.body.errors[0].extensions.code).toBe('UNAUTHENTICATED');
   });
 });

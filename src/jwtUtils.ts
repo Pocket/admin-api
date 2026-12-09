@@ -11,8 +11,7 @@ import * as Sentry from '@sentry/node';
 
 const authenticationError = (message: string): GraphQLError =>
   new GraphQLError(message, {
-    // 400 matches what Apollo Server 3 returned for AuthenticationError
-    extensions: { code: 'UNAUTHENTICATED', http: { status: 400 } },
+    extensions: { code: 'UNAUTHENTICATED', http: { status: 401 } },
   });
 
 /**
