@@ -21,7 +21,7 @@ export const sentryPlugin: ApolloServerPlugin = {
         const operationKind = ctx.operation.operation;
         const operationQuery = ctx.request.query;
         const operationVariables = JSON.stringify(ctx.request.variables);
-        const traceId = ctx.request.http?.headers?.get('x-amzn-trace-id');
+        const traceId = ctx.request.http?.headers.get('x-amzn-trace-id');
 
         // Unlike the subgraph servers, this gateway does not skip
         // GraphQLErrors: it wraps subgraph failures such as 502 Bad Gateway

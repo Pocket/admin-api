@@ -82,16 +82,21 @@ app.use(xrayExpress.openSegment('admin-api'));
 //Set XRay to use the host header to open its segment name.
 AWSXRay.middleware.enableDynamicNaming('*');
 
-// Health check used by ECS and the ALB (built into Apollo Server 3)
-app.get('/.well-known/apollo/server-health', (req, res) => {
-  res.type('application/health+json').json({ status: 'pass' });
-});
-
 //Apply the GraphQL middleware into the express app. cors() and express.json()
 //match what Apollo Server 3's applyMiddleware set up.
 const graphqlMiddleware = server.then((server) =>
   expressMiddleware(server, { context: contextFactory }),
 );
+
+// Health check used by ECS and the ALB. As in Apollo Server 3, it fails until
+// the gateway has started, so ECS replaces a task that can't load the schema.
+app.get('/.well-known/apollo/server-health', (req, res, next) => {
+  graphqlMiddleware.then(
+    () => res.type('application/health+json').json({ status: 'pass' }),
+    next,
+  );
+});
+
 app.use('/', cors(), express.json(), (req, res, next) => {
   graphqlMiddleware.then((middleware) => middleware(req, res, next), next);
 });
