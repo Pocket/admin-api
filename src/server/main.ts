@@ -96,6 +96,7 @@ app.get('/.well-known/apollo/server-health', (req, res, next) => {
   );
 });
 
+// cors() lets the curation admin tools call admin-api from the browser.
 app.use('/', cors(), express.json(), (req, res, next) => {
   graphqlMiddleware.then((middleware) => middleware(req, res, next), next);
 });
