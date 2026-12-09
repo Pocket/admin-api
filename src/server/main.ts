@@ -1,19 +1,19 @@
-import { ApolloServer } from 'apollo-server-express';
+import { ApolloServer } from '@apollo/server';
+import { expressMiddleware } from '@as-integrations/express4';
+import { ApolloServerPluginCacheControl } from '@apollo/server/plugin/cacheControl';
+import { ApolloServerPluginLandingPageDisabled } from '@apollo/server/plugin/disabled';
+import { ApolloServerPluginLandingPageLocalDefault } from '@apollo/server/plugin/landingPage/default';
+import cors from 'cors';
 import config from '../config';
 import AWSXRay from 'aws-xray-sdk-core';
 import xrayExpress from 'aws-xray-sdk-express';
 import express from 'express';
 import https from 'https';
-import { contextFactory } from './context';
+import { contextFactory, IContext } from './context';
 import { getAppGateway } from './gateway';
 import * as Sentry from '@sentry/node';
-import {
-  ApolloServerPluginCacheControl,
-  ApolloServerPluginLandingPageDisabled,
-  ApolloServerPluginLandingPageGraphQLPlayground,
-} from 'apollo-server-core';
-import { sentryPlugin } from '@pocket-tools/apollo-utils';
-import { graphqlUploadExpress } from 'graphql-upload';
+import { sentryPlugin } from './sentryPlugin';
+import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.js';
 
 // 2026-05-04: Set XRAY to ignore context missing errors
 // AWS logs are flooded with context missing errors, making it difficult to
@@ -37,18 +37,17 @@ Sentry.init({
 });
 
 async function startServer() {
-  const server = new ApolloServer({
+  const server = new ApolloServer<IContext>({
     gateway: getAppGateway(),
-    debug: process.env.NODE_ENV !== 'production',
+    includeStacktraceInErrorResponses: process.env.NODE_ENV !== 'production',
     // Enable schema introspection so that GraphQL Codegen can generate types
     // that are used by Apollo Client in frontend apps
     introspection: true,
-    context: contextFactory,
     plugins: [
       sentryPlugin,
       process.env.NODE_ENV === 'production'
         ? ApolloServerPluginLandingPageDisabled()
-        : ApolloServerPluginLandingPageGraphQLPlayground(),
+        : ApolloServerPluginLandingPageLocalDefault(),
       // Set a default cache control of 5 seconds so it will send cache headers.
       // Individual schemas can define headers on directives that the Gateway will then merge
       ApolloServerPluginCacheControl({
@@ -67,7 +66,7 @@ async function startServer() {
 const server = startServer();
 // Pass the ApolloGateway to the ApolloServer constructor
 
-const app = express();
+const app: express.Express = express();
 
 // enable file uploads!
 app.use(
@@ -83,11 +82,24 @@ app.use(xrayExpress.openSegment('admin-api'));
 //Set XRay to use the host header to open its segment name.
 AWSXRay.middleware.enableDynamicNaming('*');
 
-//Apply the GraphQL middleware into the express app. Tests await ready, since
-//requests 404 until then.
-export const ready = server.then((server) =>
-  server.applyMiddleware({ app, path: '/' }),
+//Apply the GraphQL middleware into the express app.
+const graphqlMiddleware = server.then((server) =>
+  expressMiddleware(server, { context: contextFactory }),
 );
+
+// Health check used by ECS and the ALB. As in Apollo Server 3, it fails until
+// the gateway has started, so ECS replaces a task that can't load the schema.
+app.get('/.well-known/apollo/server-health', (req, res, next) => {
+  graphqlMiddleware.then(
+    () => res.type('application/health+json').json({ status: 'pass' }),
+    next,
+  );
+});
+
+// cors() lets the curation admin tools call admin-api from the browser.
+app.use('/', cors(), express.json(), (req, res, next) => {
+  graphqlMiddleware.then((middleware) => middleware(req, res, next), next);
+});
 
 //Make sure the express app has the xray close segment handler
 app.use(xrayExpress.closeSegment());

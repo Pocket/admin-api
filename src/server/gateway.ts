@@ -1,11 +1,11 @@
-import { GatewayConfig } from '@apollo/gateway';
-import { GraphQLRequest } from 'apollo-server-types';
-import { ApolloGateway } from '@apollo/gateway';
-import FileUploadDataSource from './FileUploadDataSource';
+import { ApolloGateway, GatewayConfig } from '@apollo/gateway';
+import FileUploadDataSource from '@profusion/apollo-federation-upload';
+import { Headers } from 'node-fetch';
 import { IContext } from './context';
 import {
   buildRequestHeadersFromAdminAPIUser,
   addRecordToRequestHeader,
+  GraphQLRequest,
 } from './requestHelpers';
 import { readFileSync } from 'fs';
 
@@ -22,6 +22,10 @@ let options: GatewayConfig = {
         request: GraphQLRequest;
         context: IContext;
       }) {
+        // Multipart uploads reach this hook without `request.http`. Without
+        // this line, the header writes below would throw.
+        request.http ??= { method: 'POST', url, headers: new Headers() };
+
         const { token, adminAPIUser, forwardHeaders } = context;
         // Pass along any headers that should be forwarded to the subgraphs
         addRecordToRequestHeader(forwardHeaders, request);

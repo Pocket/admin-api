@@ -3,7 +3,9 @@ import { AddressInfo } from 'net';
 import { Readable } from 'stream';
 import { buildSchema, graphql, parse } from 'graphql';
 import { composeServices } from '@apollo/composition';
-import { processRequest } from 'graphql-upload';
+import processRequest, {
+  GraphQLOperation,
+} from 'graphql-upload/processRequest.js';
 import request from 'supertest';
 import sinon from 'sinon';
 import * as jwtUtils from '../jwtUtils';
@@ -56,11 +58,13 @@ const readFile = async (upload: RawUpload): Promise<Record<string, string>> => {
 const startStubSubgraph = async (): Promise<http.Server> => {
   const schema = buildSchema(typeDefs);
   const server = http.createServer(async (req, res) => {
-    const body = await processRequest(req, res);
+    // graphql-upload 15 returns either one operation or a batch. The gateway
+    // never batches requests to subgraphs, so cast it to a single operation.
+    const body = (await processRequest(req, res)) as GraphQLOperation;
     const result = await graphql({
       schema,
       source: body.query,
-      variableValues: body.variables,
+      variableValues: body.variables as Record<string, unknown>,
       rootValue: {
         uploadApprovedCorpusItemImage: ({ data }) => readFile(data),
       },
@@ -103,9 +107,7 @@ describe('file uploads', () => {
       const actual = jest.requireActual('./gateway');
       return { getAppGateway: () => actual.getAppGateway({ supergraphSdl }) };
     });
-    const main = await import('./main');
-    app = main.default;
-    await main.ready;
+    app = (await import('./main')).default;
   });
 
   afterAll(async () => {
