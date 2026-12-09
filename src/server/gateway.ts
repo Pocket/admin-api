@@ -25,8 +25,8 @@ let options: GatewayConfig = {
         request: GraphQLDataSourceProcessOptions['request'];
         context: IContext;
       }) {
-        // FileUploadDataSource calls willSendRequest for multipart uploads
-        // before `request.http` exists, and only then reads its headers.
+        // Multipart uploads reach this hook without `request.http`. Without
+        // this line, the header writes below would throw.
         request.http ??= { method: 'POST', url, headers: new Headers() };
 
         const { token, adminAPIUser, forwardHeaders } = context;
