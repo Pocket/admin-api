@@ -82,8 +82,7 @@ app.use(xrayExpress.openSegment('admin-api'));
 //Set XRay to use the host header to open its segment name.
 AWSXRay.middleware.enableDynamicNaming('*');
 
-//Apply the GraphQL middleware into the express app. cors() and express.json()
-//match what Apollo Server 3's applyMiddleware set up.
+//Apply the GraphQL middleware into the express app.
 const graphqlMiddleware = server.then((server) =>
   expressMiddleware(server, { context: contextFactory }),
 );
