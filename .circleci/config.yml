@@ -2,7 +2,7 @@ version: 2.1
 
 orbs:
   aws-ecs: circleci/aws-ecs@3.2.0
-  pocket: pocket/circleci-orbs@dev:4fcbea0bf122ea784fe5e45b48e8232373939af0
+  pocket: pocket/circleci-orbs@2.4.0
   backstage-entity-validator: roadiehq/backstage-entity-validator@0.4.2
 
 # Workflow shortcuts
