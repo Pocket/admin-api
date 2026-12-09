@@ -58,7 +58,8 @@ const readFile = async (upload: RawUpload): Promise<Record<string, string>> => {
 const startStubSubgraph = async (): Promise<http.Server> => {
   const schema = buildSchema(typeDefs);
   const server = http.createServer(async (req, res) => {
-    // The gateway sends one operation per request, never a batch.
+    // graphql-upload 15 returns either one operation or a batch. The gateway
+    // never batches requests to subgraphs, so cast it to a single operation.
     const body = (await processRequest(req, res)) as GraphQLOperation;
     const result = await graphql({
       schema,
