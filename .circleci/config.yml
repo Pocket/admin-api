@@ -39,22 +39,14 @@ only_dev: &only_dev
 
 jobs:
   build:
-    machine:
-      image: ubuntu-2404:current
+    docker:
+      - image: cimg/node:24.23.0@sha256:b1f0dd3dd37dc137be1503e26b1aacf5100921ffedfd4263a82e04fc0a951d5f
     steps:
       - checkout
       #Validate backstage entity.
       #Eventually this should be its own job, but they need to fix it, or we add it to our circleci orbs
       - backstage-entity-validator/validate:
           path: catalog-info.yaml
-      - run:
-          name: validate router config
-          command: |
-            docker run --rm \
-              -v "$PWD/router/router.yaml:/config/router.yaml:ro" \
-              -v "$PWD/router/rhai:/rhai:ro" \
-              "$(grep -o 'ghcr.io/apollographql/router[^ ]*' Dockerfile)" \
-              config validate /config/router.yaml
       - run:
           name: Setup workspace
           command: |
@@ -67,11 +59,19 @@ jobs:
             - app_prod
 
   test_specs:
-    description: Run the coprocessor tests and the router tests in Docker
+    description: Validate the router config and run the coprocessor and router tests
     machine:
       image: ubuntu-2404:current
     steps:
       - checkout
+      - run:
+          name: validate router config
+          command: |
+            docker run --rm \
+              -v "$PWD/router/router.yaml:/config/router.yaml:ro" \
+              -v "$PWD/router/rhai:/rhai:ro" \
+              "$(grep -o 'ghcr.io/apollographql/router[^ ]*' Dockerfile)" \
+              config validate /config/router.yaml
       - run:
           name: run tests
           command: node --test coprocessor/*.test.js tests/router/*.test.js
