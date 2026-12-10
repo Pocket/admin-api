@@ -1,0 +1,85 @@
+# Apollo Router config for admin-api. APOLLO_KEY and APOLLO_GRAPH_REF make the
+# router fetch its supergraph from GraphOS.
+supergraph:
+  listen: 0.0.0.0:${env.PORT:-4027}
+  # Lets GraphQL Codegen generate the types that the frontends use.
+  introspection: true
+
+# ECS and the ALB probe the same port and path as before. The router serves
+# nothing on this port until it has loaded a supergraph, so the check fails
+# until then.
+health_check:
+  listen: 0.0.0.0:${env.PORT:-4027}
+  enabled: true
+  path: /.well-known/apollo/server-health
+
+homepage:
+  enabled: false
+
+# Passes subgraph errors through to callers, as the Node gateway did.
+include_subgraph_errors:
+  all: true
+
+# curation-admin-tools calls admin-api from the browser; the Express cors()
+# default was a wildcard origin.
+cors:
+  allow_any_origin: true
+
+authentication:
+  router:
+    jwt:
+      jwks:
+        # Mozilla auth proxy (Cognito) signing keys. The pool only publishes
+        # keys it signs with.
+        - url: https://cognito-idp.us-east-1.amazonaws.com/us-east-1_qYkccPmmu/.well-known/jwks.json
+        # Pocket signing keys. https://getpocket.com/.well-known/jwk also lists
+        # the keys of every other environment, so only the keys that each
+        # environment trusts are committed, as the Node code's kid allowlist
+        # did. To add a key, copy its entry from that URL into
+        # jwks/<NODE_ENV>.json; NODE_ENV is production or development.
+        - url: file:///config/jwks/${env.NODE_ENV:-development}.json
+
+# Rejects requests without a JWT with a 401. The Node code returned a 500.
+authorization:
+  require_authentication: true
+
+# curation-admin-tools uploads one file at a time, up to 10 MB. The limit covers
+# the whole multipart body, so it adds 1 MB for the operation and framing.
+limits:
+  router:
+    http_max_request_bytes: 11000000
+
+# Same limits as graphql-upload had: 10 MB per file, 10 files.
+preview_file_uploads:
+  enabled: true
+  protocols:
+    multipart:
+      enabled: true
+      mode: stream
+      limits:
+        max_file_size: 10mb
+        max_files: 10
+
+rhai:
+  scripts: /rhai
+  main: main.rhai
+
+# Reports GraphQL errors to Sentry. See coprocessor/handler.js.
+coprocessor:
+  url: http://127.0.0.1:4028
+  # Sentry reporting must not stall responses.
+  timeout: 2s
+  supergraph:
+    response:
+      # Skips the round trip for requests without errors.
+      condition:
+        eq:
+          - true
+          - on_graphql_error: true
+      body: true
+      context:
+        selective:
+          - apollo::supergraph::operation_kind
+          - admin_api::query
+          - admin_api::variables
+          - admin_api::trace_id
