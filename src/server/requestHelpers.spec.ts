@@ -2,9 +2,9 @@ import {
   addRecordToRequestHeader,
   buildRequestHeadersFromAdminAPIUser,
   extractHeader,
+  GraphQLRequest,
 } from './requestHelpers';
-import { GraphQLRequest } from 'apollo-server-types';
-import { Headers } from 'apollo-server-env';
+import { Headers } from 'node-fetch';
 import { AdminAPIUser } from '../jwtUtils';
 
 describe('request helpers', () => {
